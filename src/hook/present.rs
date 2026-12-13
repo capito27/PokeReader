@@ -2,6 +2,7 @@ use crate::app::loaded_title;
 use crate::ctr::framebuffer;
 use crate::ctr::hid::{self, Button};
 use crate::ctr::{draw_to_screen, flush_current_process_data_cache, sleep_thread};
+use crate::utils::auto_advance;
 
 const SCREEN_WIDTH: u32 = framebuffer::WIDTH as u32;
 const SCREEN_HEIGHT: u32 = framebuffer::HEIGHT as u32;
@@ -10,7 +11,9 @@ static mut IS_PAUSED: bool = false;
 
 fn handle_freeze(is_top_screen: bool) {
     let is_gen_2 = matches!(loaded_title(), Ok(title) if title.is_crystal());
-    if hid::is_just_pressed(Button::Start | Button::Select)
+    // Auto Advance's request is taken first, so it's never left pending.
+    if auto_advance::take_pause_request()
+        || hid::is_just_pressed(Button::Start | Button::Select)
         || (is_gen_2 && hid::is_just_pressed(Button::L | Button::R))
     {
         unsafe { IS_PAUSED = true };
@@ -27,6 +30,7 @@ fn handle_freeze(is_top_screen: bool) {
 
         if just_pressed & (Button::A | Button::Start | Button::R) != 0 {
             unsafe { IS_PAUSED = false };
+            auto_advance::on_unpause();
             break;
         }
 

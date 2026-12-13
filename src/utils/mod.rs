@@ -1,5 +1,6 @@
 //! General utilities
 
+pub mod auto_advance;
 mod circular_counter;
 mod daycare;
 mod game_fn;

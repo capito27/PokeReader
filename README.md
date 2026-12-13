@@ -19,6 +19,10 @@ This information can be used to RNG shiny and high IV Pokemon, similar to lua sc
 - SOS Menu Commands:
     - X + Right (D-Pad): Set SOS Caller slot to current Ally slot
     - X + Up/Down: Manually increment/decrement Caller slot
+- Auto Advance Menu Commands (Gen 6 and 7):
+    - Up/Down (D-Pad): Increase/decrease the new target by the step (it starts at the current advance)
+    - Select: Change the step (1, 1000000, 100000, ..., 10)
+    - Start: Set the new target. The game pauses once the main RNG reaches it (shown in red if it went past), and unpausing clears the target
 
 ## Installing
 

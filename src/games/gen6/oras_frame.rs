@@ -9,6 +9,7 @@ use crate::{
     ctr,
     utils::{
         ShowView,
+        auto_advance::AutoAdvance,
         help_menu::HelpMenu,
         menu::{Menu, MenuOption},
         sub_menu::SubMenu,
@@ -20,6 +21,7 @@ use once_cell::unsync::Lazy;
 enum OrasView {
     MainMenu,
     Rng,
+    AutoAdvance,
     Daycare1,
     Daycare2,
     Wild,
@@ -35,6 +37,7 @@ struct PersistedState {
     show_view: ShowView,
     view: OrasView,
     main_menu: Menu<OrasView>,
+    auto_advance: AutoAdvance,
     party_menu: SubMenu,
     wild_menu: SubMenu,
     help_menu: HelpMenu,
@@ -43,6 +46,7 @@ struct PersistedState {
 
 const MENU: &[MenuOption<OrasView>] = &[
     MenuOption::new(OrasView::Rng, "RNG"),
+    MenuOption::new(OrasView::AutoAdvance, "Auto Advance MT"),
     MenuOption::new(OrasView::Daycare1, "Daycare"),
     MenuOption::new(OrasView::Daycare2, "Daycare 2"),
     MenuOption::new(OrasView::Wild, "Wild"),
@@ -62,6 +66,7 @@ unsafe fn get_state() -> &'static mut PersistedState {
         wild_menu: SubMenu::new(1, 5),
         help_menu: HelpMenu::default(),
         main_menu: Menu::new(MENU),
+        auto_advance: AutoAdvance::default(),
         memory_ready: false,
     });
     Lazy::force_mut(&mut STATE)
@@ -86,6 +91,9 @@ pub fn run_oras_frame() {
 
     state.rng.update(&reader);
 
+    // Runs even while the overlay is hidden.
+    state.auto_advance.check(state.rng.mt().advances());
+
     if !state.show_view.check() {
         return;
     }
@@ -96,6 +104,9 @@ pub fn run_oras_frame() {
 
     match state.view {
         OrasView::Rng => draw_rng(&reader, &state.rng),
+        OrasView::AutoAdvance => state
+            .auto_advance
+            .update_and_draw(state.rng.mt().advances(), is_locked),
         OrasView::Daycare1 => draw_daycare(&reader.daycare1()),
         OrasView::Daycare2 => draw_daycare(&reader.daycare2()),
         OrasView::Wild => {

@@ -7,6 +7,7 @@ use crate::{
     ctr,
     utils::{
         ShowView,
+        auto_advance::AutoAdvance,
         help_menu::HelpMenu,
         menu::{Menu, MenuOption},
         sub_menu::SubMenu,
@@ -18,6 +19,7 @@ use once_cell::unsync::Lazy;
 enum XyView {
     MainMenu,
     Rng,
+    AutoAdvance,
     Daycare,
     Wild,
     Radar,
@@ -31,6 +33,7 @@ struct PersistedState {
     show_view: ShowView,
     view: XyView,
     main_menu: Menu<XyView>,
+    auto_advance: AutoAdvance,
     party_menu: SubMenu,
     wild_menu: SubMenu,
     help_menu: HelpMenu,
@@ -39,6 +42,7 @@ struct PersistedState {
 
 const MENU: &[MenuOption<XyView>] = &[
     MenuOption::new(XyView::Rng, "RNG"),
+    MenuOption::new(XyView::AutoAdvance, "Auto Advance MT"),
     MenuOption::new(XyView::Daycare, "Daycare"),
     MenuOption::new(XyView::Wild, "Wild"),
     MenuOption::new(XyView::Radar, "Radar"),
@@ -56,6 +60,7 @@ unsafe fn get_state() -> &'static mut PersistedState {
         wild_menu: SubMenu::new(1, 5),
         help_menu: HelpMenu::default(),
         main_menu: Menu::new(MENU),
+        auto_advance: AutoAdvance::default(),
         memory_ready: false,
     });
     Lazy::force_mut(&mut STATE)
@@ -80,6 +85,9 @@ pub fn run_xy_frame() {
 
     state.rng.update(&reader);
 
+    // Runs even while the overlay is hidden.
+    state.auto_advance.check(state.rng.mt().advances());
+
     if !state.show_view.check() {
         return;
     }
@@ -90,6 +98,9 @@ pub fn run_xy_frame() {
 
     match state.view {
         XyView::Rng => draw_rng(&reader, &state.rng),
+        XyView::AutoAdvance => state
+            .auto_advance
+            .update_and_draw(state.rng.mt().advances(), is_locked),
         XyView::Daycare => draw_daycare(&reader.daycare1()),
         XyView::Wild => {
             let slot = state.wild_menu.update_and_draw(is_locked);

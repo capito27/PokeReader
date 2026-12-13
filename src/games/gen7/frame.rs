@@ -7,6 +7,7 @@ use crate::{
     rng::{RngWrapper, Sfmt32, Sfmt64},
     utils::{
         ShowView,
+        auto_advance::AutoAdvance,
         help_menu::HelpMenu,
         menu::{Menu, MenuOption},
         sub_menu::SubMenu,
@@ -34,6 +35,7 @@ fn gen7_specific_help() {
 enum Gen7View {
     MainMenu,
     Rng,
+    AutoAdvance,
     Daycare,
     WildPokemon,
     Sos,
@@ -50,6 +52,7 @@ struct PersistedState {
     show_view: ShowView,
     view: Gen7View,
     main_menu: Menu<Gen7View>,
+    auto_advance: AutoAdvance,
     help_menu: HelpMenu,
     wild_menu: SubMenu,
     party_menu: SubMenu,
@@ -59,6 +62,7 @@ struct PersistedState {
 
 const MENU: &[MenuOption<Gen7View>] = &[
     MenuOption::new(Gen7View::Rng, "RNG"),
+    MenuOption::new(Gen7View::AutoAdvance, "Auto Advance"),
     MenuOption::new(Gen7View::Daycare, "Daycare"),
     MenuOption::new(Gen7View::WildPokemon, "Wild"),
     MenuOption::new(Gen7View::Sos, "SOS"),
@@ -81,6 +85,7 @@ unsafe fn get_state() -> &'static mut PersistedState {
         sos_menu: SubMenuCapture::new(1, 4),
         help_menu: HelpMenu::new(gen7_specific_help),
         main_menu: Menu::new(MENU),
+        auto_advance: AutoAdvance::default(),
     });
     Lazy::force_mut(&mut STATE)
 }
@@ -95,6 +100,9 @@ fn run_frame(reader: Gen7Reader) {
     state.sfmt.reinit_if_needed(reader.init_seed());
     state.sfmt.update_advances(reader.sfmt_state());
 
+    // Runs even while the overlay is hidden.
+    state.auto_advance.check(state.sfmt.advances());
+
     if !state.show_view.check() {
         return;
     }
@@ -105,6 +113,9 @@ fn run_frame(reader: Gen7Reader) {
 
     match state.view {
         Gen7View::Rng => draw_rng(&reader, &state.sfmt),
+        Gen7View::AutoAdvance => state
+            .auto_advance
+            .update_and_draw(state.sfmt.advances(), is_locked),
         Gen7View::Daycare => draw_daycare(&reader),
         Gen7View::WildPokemon => {
             let slot = state.wild_menu.update_and_draw(is_locked);
