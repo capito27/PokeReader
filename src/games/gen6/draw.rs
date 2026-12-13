@@ -8,7 +8,7 @@ use crate::{
     utils::{format_egg_parent, is_daycare_masuda_method},
 };
 
-pub use crate::draw::{PkxType, draw_header, draw_pkx};
+pub use crate::draw::{PkxType, draw_header, draw_pkx, print_flag};
 
 pub fn draw_tinymt(reader: &Gen6Reader, rng: &Gen6Rng) {
     let tinymt = rng.tinymt();
@@ -46,14 +46,14 @@ pub fn draw_rng(reader: &Gen6Reader, rng: &Gen6Rng) {
 pub fn draw_daycare(daycare: &Daycare) {
     let is_masuda_method = is_daycare_masuda_method(&daycare.parent1, &daycare.parent2);
 
-    ctr::println!("Egg Ready: {}", daycare.is_egg_ready);
+    print_flag("Egg Ready", daycare.is_egg_ready);
     ctr::println!("{}", format_egg_parent(1, &daycare.parent1));
     ctr::println!("{}", format_egg_parent(2, &daycare.parent2));
     ctr::println!("");
     ctr::println!("Egg[1]: {:08X}", daycare.egg_seed[0]);
     ctr::println!("Egg[0]: {:08X}", daycare.egg_seed[1]);
     ctr::println!("");
-    ctr::println!("Masuda Method: {}", is_masuda_method);
+    print_flag("Masuda Method", is_masuda_method);
 }
 
 pub fn draw_radar(reader: &Gen6Reader, rng: &Gen6Rng) {

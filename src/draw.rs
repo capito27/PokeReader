@@ -104,19 +104,37 @@ pub fn get_pp(pkx: &impl Pkx) -> u32 {
 
 macro_rules! print_stat {
     ($iv:expr, $ev:expr, $stat:expr, $nature_stat:expr, $name:expr) => {
-        ctr::println!(
-            color = get_iv_color($iv),
-            "{:<4}IV: {:>2}{} EV: {}",
-            $name,
-            $iv,
-            nature_stat_str($nature_stat, $stat),
-            $ev
-        );
+        ctr::print!("{:<4}IV: ", $name);
+        ctr::print!(color = get_iv_color($iv), "{:>2}", $iv);
+        ctr::println!("{} EV: {}", nature_stat_str($nature_stat, $stat), $ev);
     };
 }
 
 pub fn print_pp(pp: u32) {
-    ctr::println!(color = if pp > 1 { WHITE } else { RED }, "PP Remaining: {}", pp);
+    ctr::print!("PP Remaining: ");
+    ctr::println!(color = if pp > 1 { WHITE } else { RED }, "{}", pp);
+}
+
+fn print_psv(pkx: &impl Pkx) {
+    ctr::print!("PSV: {:04}, ", pkx.psv());
+    ctr::println!(color = get_shiny_color(pkx.is_shiny()), "{}", shiny_type(pkx));
+}
+
+/// Prints `label: value`, with the value green when true.
+pub fn print_flag(label: &str, value: bool) {
+    ctr::print!("{}: ", label);
+    ctr::println!(color = if value { GREEN } else { WHITE }, "{}", value);
+}
+
+fn print_ivs(ivs: [u8; 6]) {
+    ctr::print!("IVs: ");
+    for (index, iv) in ivs.into_iter().enumerate() {
+        if index != 0 {
+            ctr::print!("/");
+        }
+        ctr::print!(color = get_iv_color(iv), "{}", iv);
+    }
+    ctr::println!();
 }
 
 pub fn print_title() {
@@ -157,39 +175,27 @@ pub fn draw_pkx_brief(pkx: &impl Pkx) {
     let species = pkx.species_t().to_string();
     let ability = pkx.ability_t().to_string();
 
-    let shiny_type = shiny_type(pkx);
-    let shiny_color = get_shiny_color(pkx.is_shiny());
-    let iv_hp = pkx.iv_hp();
-    let iv_atk = pkx.iv_atk();
-    let iv_def = pkx.iv_def();
-    let iv_spa = pkx.iv_spa();
-    let iv_spd = pkx.iv_spd();
-    let iv_spe = pkx.iv_spe();
-
     let nature = pkx.nature_t();
 
     ctr::println!("{} {}", nature, species);
     ctr::println!("Ability: ({}) {}", pkx.ability_number_t(), ability);
     ctr::println!("PID: {:08X}", pkx.pid());
-    ctr::println!(color = shiny_color, "PSV: {:04}, {}", pkx.psv(), shiny_type);
+    print_psv(pkx);
     ctr::println!("HPower: {}", pkx.hidden_power_t());
-    ctr::println!(
-        "IVs: {}/{}/{}/{}/{}/{}",
-        iv_hp,
-        iv_atk,
-        iv_def,
-        iv_spa,
-        iv_spd,
-        iv_spe
-    );
+    print_ivs([
+        pkx.iv_hp(),
+        pkx.iv_atk(),
+        pkx.iv_def(),
+        pkx.iv_spa(),
+        pkx.iv_spd(),
+        pkx.iv_spe(),
+    ]);
 }
 
 pub fn draw_pkx(pkx: &impl Pkx, pkx_type: PkxType) {
     let species = pkx.species_t().to_string();
     let ability = pkx.ability_t().to_string();
 
-    let shiny_type = shiny_type(pkx);
-    let shiny_color = get_shiny_color(pkx.is_shiny());
     let iv_hp = pkx.iv_hp();
     let iv_atk = pkx.iv_atk();
     let iv_def = pkx.iv_def();
@@ -216,7 +222,7 @@ pub fn draw_pkx(pkx: &impl Pkx, pkx_type: PkxType) {
     ctr::println!("{} {} {}", nature, species, dunsparce_segments);
     ctr::println!("Ability: ({}) {}", pkx.ability_number_t(), ability);
     ctr::println!("PID: {:08X}", pkx.pid());
-    ctr::println!(color = shiny_color, "PSV: {:04}, {}", pkx.psv(), shiny_type);
+    print_psv(pkx);
     if pkx_type == PkxType::Tame {
         // Friendship will always be zero for wild pokemon and does not fit
         ctr::println!("Friendship: {}", pkx.current_friendship());

@@ -332,23 +332,6 @@ impl Framebuffer {
             }
         }
     }
-
-    #[inline]
-    pub fn string(&mut self, row: usize, column: usize, color: Color, text: &[u8]) {
-        if row >= HEIGHT || column >= WIDTH {
-            return;
-        }
-
-        let max_chars = (WIDTH - column) / 8;
-
-        for (i, &ch) in text.iter().take(max_chars).enumerate() {
-            if ch == 0 {
-                break;
-            }
-
-            self.character(ch, row, column + i * 8, color);
-        }
-    }
 }
 
 // Thanks to https://github.com/44670/ntr_overlay_samples/blob/master/fps/source/font.h

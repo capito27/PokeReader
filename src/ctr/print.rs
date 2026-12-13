@@ -20,7 +20,7 @@ struct PrintState {
 
     print_buffer: [[u8; MAX_LINE_LENGTH]; MAX_LINES],
     print_buffer_len: [u8; MAX_LINES],
-    print_buffer_color: [Color; MAX_LINES],
+    print_buffer_color: [[Color; MAX_LINE_LENGTH]; MAX_LINES],
 
     line_count: usize,
 }
@@ -34,7 +34,7 @@ impl PrintState {
 
             print_buffer: [[0; MAX_LINE_LENGTH]; MAX_LINES],
             print_buffer_len: [0; MAX_LINES],
-            print_buffer_color: [Color::rgb(255, 255, 255); MAX_LINES],
+            print_buffer_color: [[Color::rgb(255, 255, 255); MAX_LINE_LENGTH]; MAX_LINES],
 
             line_count: 0,
         }
@@ -46,6 +46,17 @@ impl PrintState {
         self.print_y = DEFAULT_PRINT_Y;
         self.print_max_len = DEFAULT_PRINT_MAX_LEN;
         self.line_count = 0;
+        self.print_buffer_len[0] = 0;
+    }
+
+    /// Lines to draw, including a trailing line started by `print!` but never ended.
+    #[inline(always)]
+    fn lines_to_draw(&self) -> usize {
+        if self.line_count < MAX_LINES && self.print_buffer_len[self.line_count] != 0 {
+            self.line_count + 1
+        } else {
+            self.line_count
+        }
     }
 }
 
@@ -87,7 +98,9 @@ impl fmt::Write for LineWriter<'_> {
 pub fn draw_to_screen(_screen_id: u32, framebuffer: *mut u8, stride: u32, format: u32) {
     let state = unsafe { &mut PRINT_STATE };
 
-    if state.line_count == 0 {
+    let line_count = state.lines_to_draw();
+
+    if line_count == 0 {
         return;
     }
 
@@ -95,7 +108,7 @@ pub fn draw_to_screen(_screen_id: u32, framebuffer: *mut u8, stride: u32, format
 
     let mut fb = unsafe { Framebuffer::new(framebuffer, stride as usize, format) };
 
-    let background_height = state.line_count * LINE_HEIGHT + BACKGROUND_PADDING;
+    let background_height = line_count * LINE_HEIGHT + BACKGROUND_PADDING;
 
     let background_width = state.print_max_len * 8 + BACKGROUND_PADDING * 2;
 
@@ -110,16 +123,13 @@ pub fn draw_to_screen(_screen_id: u32, framebuffer: *mut u8, stride: u32, format
     let text_x = state.print_x + BACKGROUND_PADDING;
     let mut text_y = state.print_y + BACKGROUND_PADDING;
 
-    for i in 0..state.line_count {
+    for i in 0..line_count {
         let len = state.print_buffer_len[i] as usize;
+        let colors = &state.print_buffer_color[i];
 
-        if len != 0 {
-            fb.string(
-                text_y,
-                text_x,
-                state.print_buffer_color[i],
-                &state.print_buffer[i][..len],
-            );
+        // Each character keeps its own color, so one line can mix colors (see `print!`).
+        for (j, &ch) in state.print_buffer[i][..len].iter().enumerate() {
+            fb.character(ch, text_y, text_x + j * 8, colors[j]);
         }
 
         text_y += LINE_HEIGHT;
@@ -135,6 +145,30 @@ pub fn set_print_max_len(max_len: usize) {
     state.print_max_len = (max_len + 1).min(MAX_LINE_LENGTH);
 }
 
+/// Appends text to the current line, in the given color.
+fn write_impl(state: &mut PrintState, args: fmt::Arguments<'_>, color: u32) {
+    let index = state.line_count;
+    let start = state.print_buffer_len[index] as usize;
+    let max_len = (state.print_max_len - 1).max(start);
+
+    let mut writer = LineWriter::new(&mut state.print_buffer[index][start..max_len]);
+
+    let _ = fmt::write(&mut writer, args);
+
+    let end = start + writer.len();
+    state.print_buffer_len[index] = end as u8;
+    state.print_buffer_color[index][start..end].fill(Color::from_u32(color));
+}
+
+/// Ends the current line.
+fn end_line(state: &mut PrintState) {
+    state.line_count += 1;
+
+    if state.line_count < MAX_LINES {
+        state.print_buffer_len[state.line_count] = 0;
+    }
+}
+
 #[inline]
 pub fn println_impl(args: fmt::Arguments<'_>, color: u32) {
     let state = unsafe { &mut PRINT_STATE };
@@ -143,18 +177,19 @@ pub fn println_impl(args: fmt::Arguments<'_>, color: u32) {
         return;
     }
 
-    let index = state.line_count;
+    write_impl(state, args, color);
+    end_line(state);
+}
 
-    let max_len = state.print_max_len - 1;
+#[inline]
+pub fn print_impl(args: fmt::Arguments<'_>, color: u32) {
+    let state = unsafe { &mut PRINT_STATE };
 
-    let mut writer = LineWriter::new(&mut state.print_buffer[index][..max_len]);
+    if state.line_count >= MAX_LINES {
+        return;
+    }
 
-    let _ = fmt::write(&mut writer, args);
-
-    state.print_buffer_len[index] = writer.len() as u8;
-    state.print_buffer_color[index] = Color::from_u32(color);
-
-    state.line_count += 1;
+    write_impl(state, args, color);
 }
 
 /// Prints to the console screen.
@@ -176,3 +211,22 @@ macro_rules! println {
 }
 
 pub(crate) use println;
+
+/// Prints to the console screen without ending the line,
+/// so the next `print!` or `println!` continues it, possibly in another color.
+///
+/// # Examples
+/// ```ignore
+/// ctr::print!("Target: ");
+/// ctr::println!(color = 0x00cc00, "{}", 1234);
+/// ```
+macro_rules! print {
+    (color = $color:expr, $($arg:tt)*) => {{
+        $crate::ctr::print_impl(core::format_args!($($arg)*), $color);
+    }};
+    ($($arg:tt)*) => {{
+        $crate::ctr::print_impl(core::format_args!($($arg)*), 0xffffff);
+    }};
+}
+
+pub(crate) use print;

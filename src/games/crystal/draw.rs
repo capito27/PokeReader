@@ -42,13 +42,19 @@ pub fn draw_rng(reader: &Gen2Reader) {
 
 pub fn draw_pkx(pkx: &Pk2) {
     ctr::println!("Species: {}", pkx.species);
-    ctr::println!(color = get_shiny_color(pkx.shiny), "Shiny: {}", pkx.shiny);
+    ctr::print!("Shiny: ");
+    ctr::println!(color = get_shiny_color(pkx.shiny), "{}", pkx.shiny);
     ctr::println!("HPower: {} {}", pkx.hidden_power_type, pkx.hidden_power_base);
-    ctr::println!(color = get_iv_color(pkx.hp), "HP  DV: {}", pkx.hp);
-    ctr::println!(color = get_iv_color(pkx.atk), "Atk DV: {}", pkx.atk);
-    ctr::println!(color = get_iv_color(pkx.def), "Def DV: {}", pkx.def);
-    ctr::println!(color = get_iv_color(pkx.spc), "Spc DV: {}", pkx.spc);
-    ctr::println!(color = get_iv_color(pkx.spe), "Spe DV: {}", pkx.spe);
+    for (name, dv) in [
+        ("HP ", pkx.hp),
+        ("Atk", pkx.atk),
+        ("Def", pkx.def),
+        ("Spc", pkx.spc),
+        ("Spe", pkx.spe),
+    ] {
+        ctr::print!("{} DV: ", name);
+        ctr::println!(color = get_iv_color(dv), "{}", dv);
+    }
 }
 
 const DAYS: [&str; 7] = [

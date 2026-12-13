@@ -5,7 +5,9 @@ use crate::{
     utils::{format_egg_parent, is_daycare_masuda_method},
 };
 
-pub use crate::draw::{GREEN, PkxType, RED, WHITE, draw_header, draw_pkx, draw_pkx_brief, get_pp, print_pp};
+pub use crate::draw::{
+    GREEN, PkxType, RED, draw_header, draw_pkx, draw_pkx_brief, get_pp, print_flag, print_pp,
+};
 
 pub fn draw_rng(reader: &Gen7Reader, rng: &RngWrapper<Sfmt64>) {
     let sfmt_state = rng.current_state();
@@ -65,11 +67,7 @@ pub fn draw_daycare(reader: &Gen7Reader) {
     let has_shiny_charm = reader.has_shiny_charm();
     let is_masuda_method = is_daycare_masuda_method(&parent1, &parent2);
 
-    ctr::println!(
-        color = if is_egg_ready { GREEN } else { WHITE },
-        "Egg Ready: {}",
-        is_egg_ready
-    );
+    print_flag("Egg Ready", is_egg_ready);
     ctr::println!("{}", format_egg_parent(1, &parent1));
     ctr::println!("{}", format_egg_parent(2, &parent2));
     ctr::println!("");
@@ -78,14 +76,6 @@ pub fn draw_daycare(reader: &Gen7Reader) {
     ctr::println!("Egg[1]: {:08X}", egg_seed[1]);
     ctr::println!("Egg[0]: {:08X}", egg_seed[0]);
     ctr::println!("");
-    ctr::println!(
-        color = if has_shiny_charm { GREEN } else { WHITE },
-        "Shiny Charm: {}",
-        has_shiny_charm
-    );
-    ctr::println!(
-        color = if is_masuda_method { GREEN } else { WHITE },
-        "Masuda Method: {}",
-        is_masuda_method
-    );
+    print_flag("Shiny Charm", has_shiny_charm);
+    print_flag("Masuda Method", is_masuda_method);
 }
