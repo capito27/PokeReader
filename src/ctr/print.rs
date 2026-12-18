@@ -84,11 +84,11 @@ impl fmt::Write for LineWriter<'_> {
     }
 }
 
-pub fn draw_to_screen(_screen_id: u32, framebuffer: *mut u8, stride: u32, format: u32) {
+pub fn draw_to_screen(_screen_id: u32, framebuffer: *mut u8, stride: u32, format: u32) -> bool {
     let state = unsafe { &mut PRINT_STATE };
 
     if state.line_count == 0 {
-        return;
+        return false;
     }
 
     let format: PixelFormat = (format & 0x0f).into();
@@ -129,6 +129,8 @@ pub fn draw_to_screen(_screen_id: u32, framebuffer: *mut u8, stride: u32, format
     }
 
     state.reset();
+
+    true
 }
 
 #[inline]

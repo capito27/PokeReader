@@ -1,7 +1,9 @@
+use super::vsync;
 use crate::app::loaded_title;
 use crate::ctr::framebuffer;
 use crate::ctr::hid::{self, Button};
 use crate::ctr::{draw_to_screen, flush_current_process_data_cache, sleep_thread};
+use crate::func_ptr;
 
 const SCREEN_WIDTH: u32 = framebuffer::WIDTH as u32;
 const BOTTOM_SCREEN_WIDTH: u32 = 320;
@@ -34,7 +36,20 @@ fn handle_freeze(is_top_screen: bool) {
     }
 }
 
+static mut WAIT_FOR_VBLANK: bool = false;
+
+/// Called by the patched present framebuffer function after presenting.
+/// It returns r0 so the patch returns the original function's result.
+pub extern "C" fn after_present(r0: u32) -> u32 {
+    if unsafe { core::mem::take(&mut WAIT_FOR_VBLANK) } {
+        vsync::wait_vblank();
+    }
+
+    r0
+}
+
 /// Called by the patched present framebuffer function (see `DRAW_PATCH`).
+/// Returns `after_present`, which the patch calls after presenting.
 ///
 /// The patch pushes the game's r0-r3 before calling this, so `screen_id` through `fb_b`
 /// are the game's original r0-r3, and `stride`/`format` are its r4/r5.
@@ -49,12 +64,14 @@ pub extern "C" fn run_hook(
     fb_b: *mut u8,
     stride: u32,
     format: u32,
-) {
+) -> u32 {
     let is_top_screen = screen_id == 0;
     if is_top_screen {
         hid::scan_input();
         crate::app::run_frame();
-        draw_to_screen(screen_id, fb_a, stride, format);
+        let is_drawn = draw_to_screen(screen_id, fb_a, stride, format);
+        // Gen 7 skips waiting for VBlank while loading, so it would render into the displayed framebuffer.
+        unsafe { WAIT_FOR_VBLANK = is_drawn && vsync::game_skips_vsync() };
     }
 
     // Framebuffers are stored by column, so each column is `stride` bytes.
@@ -69,4 +86,6 @@ pub extern "C" fn run_hook(
     }
 
     handle_freeze(is_top_screen);
+
+    func_ptr!(after_present)
 }
